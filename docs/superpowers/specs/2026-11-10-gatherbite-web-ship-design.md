@@ -1,7 +1,7 @@
 # GatherBite web ship: design
 
 Date: 2026-11-10
-Status: draft for owner approval
+Status: approved by the owner on 2026-11-10, with the provider boundary added
 Owner: Yosef Mekonnen
 
 This document replaces the August 2026 hackathon design, plan, runbook, and
@@ -36,6 +36,10 @@ live path work, removes everything that does not ship, and deploys it.
 - Other restaurant chains.
 - Other Domino's stores. The owner may explore more stores later.
 - The iOS product, accounts, payments, sessions, and invitations.
+- A second data provider. The provider boundary in PR 2 makes one possible
+  later, for example a local restaurant that supplies its own menu.
+- A scheduled check (canary or cron job) of the Domino's endpoints.
+- A GatherBite MCP server.
 
 ## 4. Anti-goals
 
@@ -216,6 +220,18 @@ this in the Vercel documentation and writes the exact steps in
 the endpoints, the required headers, the response shapes, and what is proven
 and what is not.
 
+**2h. Provider boundary.**
+
+- All Domino's network calls (store profile, menu, quote) and all
+  Domino's-specific parsing sit behind one provider interface.
+- The planner, the evidence checks, the guard, the ranking, and the UI use
+  only the normalized data that the interface returns.
+- Build one adapter only: Domino's. Do not build a second provider.
+- Do not rename the existing candidate and evidence types in version 1. The
+  boundary covers data access, not a rename of the codebase.
+- Test: the evaluation runs end to end against a fake provider with no
+  network call.
+
 ### PR 3: Deploy
 
 1. The owner upgrades the Groq account to the Developer tier and sets a spend
@@ -255,6 +271,8 @@ on.
 - A kill switch, both rate limits, and live checks with the real key.
 - Three pull requests. The owner approves merges and production deploys.
 - The Domino's endpoint risk is accepted. The "not affiliated" wording stays.
+- A provider boundary goes in. A scheduled canary and a GatherBite MCP server
+  stay out.
 
 ### 8.2 Made by Claude (owner can change)
 
@@ -294,7 +312,10 @@ on.
 ## 11. Risks
 
 - **Domino's changes or blocks its endpoints.** The app then returns
-  `UNKNOWN` and approves nothing. The kill switch and demo mode remain.
+  `UNKNOWN` and approves nothing. The kill switch and demo mode remain. No
+  scheduled check exists, so the owner learns of a break from a user or from
+  a manual live check. `docs/operations.md` gives the command. The provider
+  boundary keeps a later change of source to one adapter.
 - **The quote fails when a store is closed.** No approval is possible then.
   The UI must say that the store is closed.
 - **The new guide has less detail than the old one.** Then more
