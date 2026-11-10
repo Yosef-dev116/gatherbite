@@ -533,6 +533,50 @@ test("a candidate whose product has no live default for an omitted component sti
   assert.equal(evidence.checks.menuIntegrity.status, "PASS");
 });
 
+test("a protected line is evaluated with the live default toppings its product ships with", async () => {
+  // Live specialty products carry meat in DefaultToppings: store 10950 lists
+  // Pepperoni Feast (S_PIZPX) as "X=1,C=1.5,P=1.5". A candidate line can only
+  // add toppings, so an empty toppings list does not remove the pepperoni.
+  const liveSnapshot: DominosStoreSnapshot = {
+    ...snapshot(),
+    products: [...snapshot().products, {
+      id: "S_PIZPX",
+      name: "Pepperoni Feast",
+      category: "Pizza",
+      toppings: ["Pizza Sauce", "Cheese", "Pepperoni"],
+      defaultToppingCodes: ["X", "C", "P"],
+      variantCodes: ["12SCPFEAST"],
+      priceInfoIfAvailable: 14.99,
+    }],
+    variants: [...snapshot().variants!, {
+      code: "12SCPFEAST",
+      productCode: "S_PIZPX",
+      sizeCode: "12",
+      crustCode: "HANDTOSS",
+      priceCad: 14.99,
+      trustedSlices: 8,
+    }],
+  };
+  const feastCandidate = candidate({
+    pizzas: [pizza({ productCode: "S_PIZPX", variantCode: "12SCPFEAST", toppings: [] })],
+  });
+
+  const evidence = await collectCandidateEvidence({
+    input: input(),
+    candidate: feastCandidate,
+    snapshot: liveSnapshot,
+    catalog: buildDominosCatalog(liveSnapshot),
+    serviceability: carryoutServiceability(),
+    priceEvidence: knownPrice(feastCandidate),
+    collectedAt: COLLECTED_AT,
+  });
+
+  assert.equal(evidence.checks.menuIntegrity.status, "PASS");
+  assert.equal(evidence.checks.dietary.status, "FAIL");
+  assert.equal(evidence.checks.dietary.code, "CLAIMED_DIETARY_PROTECTION_INCOMPATIBLE");
+  assert.match(JSON.stringify(evidence.checks.dietary.facts), /Pepperoni/);
+});
+
 test("a rejected evidence promise becomes explicit UNKNOWN without leaking its error", async () => {
   const value = context();
   const productsByCode = new Proxy(value.catalog.productsByCode, {

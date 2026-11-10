@@ -273,11 +273,22 @@ function configuredEvaluation(
 ): DietaryEvaluation {
   const variant = catalog.variantsByCode.get(pizza.variantCode);
   const componentName = (code: string | null) => code === null ? null : (catalog.toppingsByCode.get(code)?.name ?? code);
+  // A candidate line can only add toppings. Each live default topping that
+  // the line does not name still ships on the pizza, so it is evaluated too.
+  // Sauce and cheese defaults stay out: sauceCode/cheeseCode own those slots,
+  // and menu integrity already flags an unproven removal as UNKNOWN.
+  const namedCodes = new Set([pizza.sauceCode, pizza.cheeseCode, ...pizza.toppings.map(({ code }) => code)]);
+  const unnamedDefaultCodes = (catalog.productsByCode.get(pizza.productCode)?.defaultToppingCodes ?? []).filter((code) => {
+    if (namedCodes.has(code)) return false;
+    const category = catalog.toppingsByCode.get(code)?.category ?? null;
+    return categoryIs(category, "sauce") !== true && categoryIs(category, "cheese") !== true;
+  });
   return evaluateConfiguredDominosPizza({
     crustName: variant?.crustCode ?? pizza.crustCode,
     sauceName: componentName(pizza.sauceCode),
     cheeseName: componentName(pizza.cheeseCode),
-    toppingNames: pizza.toppings.map(({ code }) => catalog.toppingsByCode.get(code)?.name ?? code),
+    toppingNames: [...pizza.toppings.map(({ code }) => code), ...unnamedDefaultCodes]
+      .map((code) => catalog.toppingsByCode.get(code)?.name ?? code),
   }, group.restrictions);
 }
 
