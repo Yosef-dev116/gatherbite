@@ -95,6 +95,18 @@ Cart preparation re-verifies before execution, compares the *actual* observed ca
 candidate with an independent comparator, then verifies again afterward. An executor that claims its own
 result is verified is never trusted at face value.
 
+### Rejected alternative
+
+Letting the planner approve its own order. The model that proposes the order will also confirm it.
+Approval stays with the separate verifier and with `verifyPlan()`, which is plain TypeScript.
+
+### Known limits
+
+- Restaurant adapters exist for Domino's and Little Caesars. There is no general menu adapter.
+- The agent loop stops at three attempts, a verified candidate, or a request that is provably impossible.
+- Missing live data fails closed. A missing price stays `null` and is never treated as `0`.
+- A model key is required for a live plan. `GROQ_API_KEY` is the default. The tests do not call a model.
+
 ---
 
 ## Tests
